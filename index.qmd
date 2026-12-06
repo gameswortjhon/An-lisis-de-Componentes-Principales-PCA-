@@ -1,0 +1,494 @@
+---
+title: "Análisis de Componentes Principales (PCA)"
+subtitle: "Fundamentos teóricos y desarrollo del ejercicio aplicado"
+author: 
+  - name: Anyi Enciso<br>Natalia Useche<br>Jhon Garzon<br>Milton Nieto
+    affiliation: "Escuela Superior de Administración Pública - ESAP"
+    affiliation-url: "https://www.esap.edu.co/"
+date: today
+lang: es
+title-block-banner: "#98b6ed"
+
+format:
+  html:
+    page-layout: full
+    fontsize: 14pt
+    toc: true
+    toc-depth: 3
+    toc-location: right
+    number-sections: true
+    code-fold: true
+    code-summary: "Ver código"
+    theme: dark
+    highlight-style: monokai
+    html-math-method: katex
+    smooth-scroll: true
+    link-external-newwindow: true
+    code-overflow: scroll
+    favicon: favicon.ico
+    css: estilos.css
+    
+editor: visual
+
+knitr:
+  opts_chunk:
+    message: false
+    warning: false
+    fig.align: center
+    fig.width: 6
+    fig.height: 6
+    out.width: "70%"
+---
+
+```{=html}
+<div style="position:absolute; top:10px; right:10px;">
+<img src="Logo_Esap.png" width="170">
+</div>
+```
+
+```{=html}
+<style>
+body{
+  background-color:#FFFFFF;
+  font-size:130%;
+  text-align:justify;
+}
+</style>
+```
+
+# Presentación
+
+El análisis de indicadores municipales permite reconocer diferencias territoriales y orientar la planeación pública. Sin embargo, cuando existen numerosas variables relacionadas, la lectura individual de cada indicador puede dificultar la identificación de patrones comunes. El Análisis de Componentes Principales (PCA) permite explorar estas relaciones y resumir la información en un número menor de dimensiones.
+
+Este taller desarrolla las actividades 1 y 2 del módulo del docente. Se emplea la base simulada original de 100 municipios y se seleccionan cinco de sus siete indicadores. Los resultados no corresponden a estadísticas oficiales ni constituyen un diagnóstico de municipios reales.
+
+# Actividad 1. Comprensión conceptual
+
+## ¿Qué es el Análisis de Componentes Principales?
+
+Es una técnica estadística multivariada no supervisada que transforma un conjunto de variables cuantitativas, posiblemente correlacionadas, en nuevas variables denominadas componentes principales. Cada componente es una combinación lineal de los indicadores originales y los componentes obtenidos no están correlacionados entre sí en la muestra. Así se puede resumir la información sin conservar necesariamente todas las dimensiones originales.
+
+## ¿Cuál es el objetivo de reducir la dimensionalidad?
+
+El objetivo es representar la información mediante menos dimensiones, conservando una proporción importante de su variabilidad. Esto facilita la identificación de patrones, reduce la redundancia entre indicadores y permite comunicar resultados complejos de manera más comprensible. Por ejemplo, en la planeación territorial puede ayudar a resumir indicadores de pobreza, empleo y acceso a servicios.
+
+## ¿Qué diferencia existe entre una variable original y un componente principal?
+
+Una variable original es un indicador medido directamente, como el porcentaje de desempleo o la cobertura educativa. Un componente principal es una variable nueva construida matemáticamente mediante una combinación ponderada de las variables originales. Por ello, su interpretación depende de los coeficientes y de las relaciones entre los indicadores que lo componen.
+
+## ¿Qué representan los valores propios?
+
+Los valores propios, también llamados autovalores, representan la cantidad de varianza explicada por cada componente principal. Se ordenan de mayor a menor. Cuando las variables se estandarizan, su suma equivale al número de variables analizadas; los valores propios ayudan a determinar qué componentes conservan mayor información.
+
+## ¿Cómo se calcula la proporción de varianza explicada?
+
+Se divide el valor propio de un componente entre la suma de los valores propios de todos los componentes. Para expresarla en porcentaje se multiplica el resultado por 100:
+
+$$
+PVE_j=\frac{\lambda_j}{\sum_{k=1}^{p}\lambda_k}\times100
+$$
+
+La varianza acumulada se obtiene sumando los porcentajes de los componentes que se conservan. En R, los valores propios se calculan elevando al cuadrado las desviaciones estándar entregadas por `prcomp()`.
+
+## ¿Qué información proporcionan las cargas de los componentes?
+
+Las cargas o coeficientes de rotación, en el sentido utilizado en el módulo, muestran el peso y la dirección de cada variable original en la construcción de un componente. Un coeficiente de magnitud elevada señala una participación importante. Los signos relativos permiten reconocer si las variables se orientan en la misma dirección o en direcciones opuestas. El signo global del componente puede invertirse sin modificar la solución estadística.
+
+## ¿Qué son las puntuaciones de los componentes?
+
+Son los valores que obtiene cada observación al proyectarse sobre los nuevos ejes. En este ejercicio, cada municipio tiene una puntuación por componente. Estas puntuaciones permiten comparar perfiles territoriales e identificar observaciones con valores relativamente altos o bajos, teniendo en cuenta la orientación de las cargas.
+
+## ¿Por qué puede ser necesario estandarizar las variables?
+
+Porque los indicadores pueden estar expresados en escalas y unidades diferentes. Al restar la media y dividir por la desviación estándar, cada variable queda con media cero y desviación estándar uno:
+
+$$
+Z_{ij}=\frac{X_{ij}-\bar X_j}{s_j}
+$$
+
+Esto evita que una variable como la inversión social, expresada en miles de pesos, tenga mayor influencia únicamente por su escala numérica frente a indicadores porcentuales.
+
+## ¿Qué representa el gráfico de sedimentación?
+
+El gráfico de sedimentación o *scree plot* representa la importancia de los componentes ordenados, habitualmente mediante sus valores propios o su porcentaje de varianza explicada. Permite identificar el punto en el que la contribución de los componentes adicionales empieza a disminuir menos, conocido como el codo. Se interpreta junto con la varianza acumulada y otros criterios, no como una regla única.
+
+## ¿Por qué PCA no permite establecer relaciones causales?
+
+Porque es una técnica exploratoria y descriptiva que resume patrones de variabilidad y asociación entre variables. Una correlación entre pobreza y cobertura educativa, por ejemplo, no demuestra que una variable cause directamente la otra. Para evaluar causalidad se necesitan diseños y métodos adicionales que consideren explicaciones alternativas.
+
+# Actividad 2. PCA de indicadores municipales
+
+## Preparación del entorno y construcción de la base
+
+Se utiliza el código de simulación del ejemplo del docente y se generan las visualizaciones con R, ggplot2 y corrplot. La semilla 2026 permite reproducir la generación de datos. Se crean los siete indicadores originales antes de seleccionar los cinco del taller.
+
+```{r}
+#| label: paquetes
+# Ejecutar una sola vez en la consola si no están instalados:
+# install.packages(c("tidyverse", "corrplot"))
+library(tidyverse)
+library(corrplot)
+```
+
+```{r}
+#| label: base-municipios
+set.seed(2026)
+
+n <- 100
+
+# Factor latente simulado para generar perfiles diferenciados
+condicion <- rnorm(n)
+
+datos_municipios <- tibble(
+  municipio = paste("Municipio", sprintf("%03d", 1:n)),
+  pobreza = 28 - 8 * condicion + rnorm(n, 0, 4),
+  cobertura_educativa = 78 + 6 * condicion + rnorm(n, 0, 4),
+  cobertura_acueducto = 70 + 10 * condicion + rnorm(n, 0, 6),
+  cobertura_alcantarillado = 62 + 11 * condicion + rnorm(n, 0, 7),
+  acceso_salud = 76 + 5 * condicion + rnorm(n, 0, 4),
+  desempleo = 12 - 2.5 * condicion + rnorm(n, 0, 1.8),
+  inversion_social = 650 + 100 * condicion + rnorm(n, 0, 80)
+) %>%
+  mutate(
+    across(
+      c(pobreza, cobertura_educativa, cobertura_acueducto,
+        cobertura_alcantarillado, acceso_salud, desempleo),
+      ~ pmin(pmax(.x, 0), 100)
+    ),
+    inversion_social = pmax(inversion_social, 50)
+  )
+head(datos_municipios)
+```
+
+```{r}
+#| label: exploracion
+glimpse(datos_municipios)
+summary(datos_municipios)
+colSums(is.na(datos_municipios))
+```
+
+## Seleccione al menos cinco indicadores
+
+Se seleccionan pobreza, cobertura educativa, cobertura de acueducto, desempleo e inversión social porque permiten explorar dimensiones sociales, laborales, de servicios públicos y de inversión territorial. Se excluye el identificador municipio del cálculo, pero se conserva para asociar posteriormente los resultados con cada observación.
+
+| Variable | Descripción | Unidad |
+|---|---|---|
+| `pobreza` | Pobreza multidimensional | % |
+| `cobertura_educativa` | Cobertura educativa | % |
+| `cobertura_acueducto` | Cobertura de acueducto | % |
+| `desempleo` | Desempleo | % |
+| `inversion_social` | Inversión social por habitante | Miles de pesos |
+
+```{r}
+#| label: seleccion-indicadores
+indicadores <- datos_municipios %>%
+  select(pobreza, cobertura_educativa, cobertura_acueducto,
+         desempleo, inversion_social)
+
+nombres <- c(pobreza = "pobreza multidimensional",
+             cobertura_educativa = "cobertura educativa",
+             cobertura_acueducto = "cobertura de acueducto",
+             desempleo = "desempleo",
+             inversion_social = "inversión social")
+
+stopifnot(all(complete.cases(indicadores)),
+          all(sapply(indicadores, is.numeric)),
+          all(sapply(indicadores, sd) > 0))
+summary(indicadores)
+```
+
+La base tiene `r nrow(indicadores)` observaciones, `r ncol(indicadores)` indicadores cuantitativos y `r sum(is.na(indicadores))` datos faltantes. Todos los indicadores presentan variabilidad. Como revisión exploratoria de valores extremos, se muestran diagramas de caja en escala estandarizada. No se eliminan observaciones únicamente por presentar valores extremos, ya que los datos fueron simulados.
+
+```{r}
+#| label: revision-extremos
+#| fig-width: 9
+#| fig-height: 5
+boxplot(scale(indicadores), las = 2, col = "#AED6E8",
+        main = "Revisión exploratoria de indicadores estandarizados",
+        ylab = "Puntuaciones Z")
+```
+
+## Construya la matriz de correlaciones
+
+```{r}
+#| label: matriz-correlaciones
+matriz_cor <- cor(indicadores)
+round(matriz_cor, 2)
+```
+
+```{r}
+#| label: grafico-correlaciones
+#| fig-width: 8
+#| fig-height: 6
+corrplot(matriz_cor, method = "color", type = "upper",
+         addCoef.col = "black", tl.col = "black", tl.srt = 45)
+```
+
+La matriz muestra asociaciones lineales positivas y negativas. Los valores de la diagonal son iguales a uno porque cada indicador está perfectamente correlacionado consigo mismo. La intensidad y dirección de las relaciones se analizan fuera de esa diagonal.
+
+## Identifique pares de variables con correlaciones elevadas
+
+Para esta actividad se adopta como criterio exploratorio una magnitud de correlación igual o superior a 0,70, tanto positiva como negativa. Se utiliza únicamente el triángulo superior para evitar duplicar pares.
+
+```{r}
+#| label: correlaciones-elevadas
+pos <- which(upper.tri(matriz_cor), arr.ind = TRUE)
+pares <- tibble(
+  Variable_1 = rownames(matriz_cor)[pos[, 1]],
+  Variable_2 = colnames(matriz_cor)[pos[, 2]],
+  Correlacion = matriz_cor[pos]
+) %>% arrange(desc(abs(Correlacion)))
+
+pares_elevados <- pares %>%
+  filter(abs(Correlacion) >= 0.70) %>%
+  mutate(Direccion = if_else(Correlacion > 0, "Positiva", "Negativa"))
+
+knitr::kable(pares_elevados, digits = 3,
+             caption = "Pares de indicadores con correlaciones elevadas")
+
+fmt <- function(x, d = 2) formatC(x, digits = d, format = "f", decimal.mark = ",")
+mayor <- pares[1, ]
+```
+
+Se identificaron `r nrow(pares_elevados)` pares que cumplen el criterio. La asociación de mayor magnitud se presenta entre **`r unname(nombres[mayor$Variable_1])`** y **`r unname(nombres[mayor$Variable_2])`**, con una correlación de `r fmt(mayor$Correlacion, 3)`. Esta relación es `r if (mayor$Correlacion > 0) "positiva: ambos indicadores tienden a aumentar conjuntamente" else "negativa: al aumentar uno, el otro tiende a disminuir"`. La presencia de información compartida respalda el uso exploratorio del PCA, aunque no implica causalidad.
+
+## Aplique PCA mediante prcomp()
+
+Se centra y estandariza cada indicador, siguiendo el procedimiento del docente. Así la inversión social no domina el análisis por estar medida en una escala diferente.
+
+```{r}
+#| label: modelo-pca
+modelo_pca <- prcomp(indicadores, center = TRUE, scale. = TRUE)
+modelo_pca
+summary(modelo_pca)
+```
+
+## Obtenga los valores propios
+
+```{r}
+#| label: valores-propios
+valores_propios <- modelo_pca$sdev^2
+knitr::kable(tibble(Componente = paste0("PC", seq_along(valores_propios)),
+                   Valor_propio = valores_propios), digits = 4,
+             caption = "Valores propios de los componentes")
+```
+
+El valor propio del primer componente es `r fmt(valores_propios[1], 4)` y el del segundo es `r fmt(valores_propios[2], 4)`. La suma de los valores propios es `r fmt(sum(valores_propios))`, que coincide con el número de indicadores estandarizados.
+
+## Calcule la varianza explicada y acumulada
+
+```{r}
+#| label: varianza-explicada
+tabla_valores <- tibble(
+  Componente = paste0("PC", seq_along(valores_propios)),
+  Valor_propio = valores_propios,
+  Varianza_porcentual = 100 * valores_propios / sum(valores_propios),
+  Varianza_acumulada = 100 * cumsum(valores_propios) / sum(valores_propios)
+)
+knitr::kable(tabla_valores, digits = 3,
+             caption = "Varianza explicada individual y acumulada")
+```
+
+PC1 explica el `r fmt(tabla_valores$Varianza_porcentual[1])` % de la variabilidad total y PC2 aporta el `r fmt(tabla_valores$Varianza_porcentual[2])` %. En conjunto, los dos primeros componentes representan el `r fmt(tabla_valores$Varianza_acumulada[2])` % de la variabilidad original.
+
+## Construya el gráfico de sedimentación
+
+```{r}
+#| label: sedimentacion
+#| fig-width: 8
+#| fig-height: 5
+porcentajes <- tabla_valores$Varianza_porcentual
+barras <- barplot(porcentajes, names.arg = tabla_valores$Componente,
+                 ylim = c(0, 100), col = "#2E86AB", border = NA,
+                 main = "Gráfico de sedimentación del PCA",
+                 xlab = "Componentes principales",
+                 ylab = "Porcentaje de varianza explicada")
+text(barras, porcentajes, labels = paste0(round(porcentajes, 1), "%"),
+     pos = 3, cex = 0.85)
+```
+
+```{r}
+#| label: sedimentacion-autovalores
+#| fig-width: 8
+#| fig-height: 4.5
+ggplot(tabla_valores, aes(x = Componente, y = Valor_propio, group = 1)) +
+  geom_line(color = "#2E86AB", linewidth = 0.9) +
+  geom_point(color = "#2E86AB", size = 3) +
+  geom_hline(yintercept = 1, linetype = "dashed", color = "#D1495B") +
+  labs(title = "Sedimentación de los valores propios",
+       subtitle = "Línea discontinua: referencia del criterio de Kaiser",
+       x = "Componente principal", y = "Valor propio") +
+  theme_minimal()
+```
+
+La gráfica permite comparar la importancia de los componentes. La diferencia entre PC1 y PC2 es de `r fmt(tabla_valores$Varianza_porcentual[1] - tabla_valores$Varianza_porcentual[2])` puntos porcentuales. La contribución de los componentes siguientes debe valorarse junto con la varianza acumulada.
+
+## Determine cuántos componentes conservaría y justifique
+
+```{r}
+#| label: seleccion-componentes
+umbral <- 75
+n_umbral <- which(tabla_valores$Varianza_acumulada >= umbral)[1]
+n_kaiser <- sum(valores_propios > 1)
+
+# Se conservan al menos dos para el objetivo exploratorio bidimensional.
+n_retenidos <- max(2L, n_umbral)
+knitr::kable(tibble(Criterio = c("Varianza acumulada mínima del 75 %",
+                               "Kaiser: valor propio mayor que 1",
+                               "Decisión para este ejercicio"),
+                    Componentes = c(n_umbral, n_kaiser, n_retenidos)))
+```
+
+El criterio del 75 % requiere `r n_umbral` componente(s), mientras que el criterio de Kaiser sugiere `r n_kaiser`. Para el propósito de este ejercicio se decide conservar **`r n_retenidos` componentes**, que explican el `r fmt(tabla_valores$Varianza_acumulada[n_retenidos])` % de la varianza total. Se prioriza la varianza acumulada y la posibilidad de estudiar los dos primeros ejes, como solicita la actividad. Si Kaiser recomienda un número menor, el segundo componente se mantiene con fines exploratorios y no porque cumpla necesariamente ese criterio. Esta decisión no significa que exista un umbral universal ni que se conserve toda la información.
+
+## Interprete las cargas de los dos primeros componentes
+
+```{r}
+#| label: cargas-componentes
+round(modelo_pca$rotation, 3)
+cargas <- as.data.frame(modelo_pca$rotation) %>%
+  rownames_to_column("Variable")
+knitr::kable(cargas %>% select(Variable, PC1, PC2) %>%
+               arrange(desc(abs(PC1))), digits = 3,
+             caption = "Coeficientes de rotación de PC1 y PC2")
+
+# Descripción reproducible de los signos y pesos de cada eje.
+listar <- function(x) {
+  x <- unname(nombres[x])
+  if (!length(x)) return("ninguno")
+  if (length(x) == 1) return(x)
+  paste(paste(head(x, -1), collapse = ", "), tail(x, 1), sep = " y ")
+}
+rot <- modelo_pca$rotation
+pos1 <- listar(rownames(rot)[rot[, 1] > 0])
+neg1 <- listar(rownames(rot)[rot[, 1] < 0])
+orden2 <- order(abs(rot[, 2]), decreasing = TRUE)
+var2a <- rownames(rot)[orden2[1]]
+var2b <- rownames(rot)[orden2[2]]
+```
+
+**Primer componente (PC1): condiciones socioeconómicas y acceso a oportunidades.** Los coeficientes positivos corresponden a `r pos1`, mientras que los negativos corresponden a `r neg1`. La pobreza y el desempleo tienen una orientación `r if (sign(rot["pobreza",1]) == sign(rot["desempleo",1])) "similar" else "opuesta"`. Este eje resume un contraste entre vulnerabilidad socioeconómica y condiciones de acceso a servicios, educación e inversión, de acuerdo con los signos relativos observados. En esta orientación, las puntuaciones altas se asocian con `r pos1`, y las bajas con `r neg1`, en términos relativos y no como un ranking absoluto de bienestar.
+
+**Segundo componente (PC2): contraste complementario entre indicadores.** Los dos coeficientes de mayor magnitud corresponden a `r unname(nombres[var2a])` (`r fmt(rot[var2a,2],3)`) y `r unname(nombres[var2b])` (`r fmt(rot[var2b,2],3)`). Sus signos son `r if (sign(rot[var2a,2]) == sign(rot[var2b,2])) "iguales, por lo que ambos se orientan en la misma dirección en este eje" else "opuestos, por lo que el eje contrapone ambos indicadores"`. Este componente permite explorar diferencias adicionales que no recoge PC1; como explica menos varianza, su interpretación debe ser más prudente.
+
+### Círculo de correlaciones
+
+```{r}
+#| label: circulo-correlaciones
+#| fig-width: 9
+#| fig-height: 6
+# Correlaciones entre variables originales y componentes principales.
+# Equivalen a las coordenadas del círculo para un PCA estandarizado.
+coord_var <- cor(indicadores, modelo_pca$x[, 1:2, drop = FALSE])
+etiquetas_var <- c("Pobreza", "Educación", "Acueducto",
+                   "Desempleo", "Inversión social")
+# La contribución media a los dos ejes determina el color de cada flecha.
+contrib <- 100 * rowMeans(modelo_pca$rotation[, 1:2, drop = FALSE]^2)
+paleta <- colorRampPalette(c("#2E86AB", "#D1495B"))(100)
+if (diff(range(contrib)) > 0) {
+  indice_color <- 1L + round(99 * (contrib - min(contrib)) / diff(range(contrib)))
+} else {
+  indice_color <- rep(50L, length(contrib))
+}
+colores_var <- paleta[indice_color]
+eje_pc1 <- paste0("PC1 (", round(tabla_valores$Varianza_porcentual[1], 1), "%)")
+eje_pc2 <- paste0("PC2 (", round(tabla_valores$Varianza_porcentual[2], 1), "%)")
+plot(0, 0, type = "n", xlim = c(-1.4, 1.4), ylim = c(-1.3, 1.3),
+     asp = 1, xlab = eje_pc1, ylab = eje_pc2,
+     main = "Círculo de correlaciones de las variables")
+abline(h = 0, v = 0, col = "grey80", lty = 2)
+angulo <- seq(0, 2 * pi, length.out = 361)
+lines(cos(angulo), sin(angulo), col = "grey65")
+arrows(0, 0, coord_var[, 1], coord_var[, 2],
+       length = 0.10, lwd = 2, col = colores_var)
+text(coord_var[, 1], coord_var[, 2], labels = etiquetas_var,
+     pos = ifelse(coord_var[, 2] >= 0, 3, 1), cex = 0.85,
+     col = colores_var, xpd = NA)
+legend("bottomleft", legend = c("Menor contribución", "Mayor contribución"),
+       col = paleta[c(1, 100)], lwd = 2, bty = "n", cex = 0.75)
+```
+
+Las flechas próximas representan indicadores con orientaciones similares en el plano, mientras que las flechas opuestas muestran un contraste. Su longitud ayuda a valorar qué tan bien se representan en los dos primeros componentes.
+
+### Biplot
+
+```{r}
+#| label: biplot-municipios
+#| fig-width: 10
+#| fig-height: 7
+# Biplot de correlaciones: puntuaciones estandarizadas y flechas
+# de correlación, ambas en el espacio de los dos primeros componentes.
+puntos <- sweep(modelo_pca$x[, 1:2, drop = FALSE], 2,
+                modelo_pca$sdev[1:2], "/")
+# Factor visual común para las flechas: conserva sus direcciones.
+factor_flechas <- 0.75 * max(abs(puntos))
+vectores <- coord_var * factor_flechas
+plot(puntos[, 1], puntos[, 2], pch = 19, asp = 1,
+     col = adjustcolor("#2E86AB", alpha.f = 0.65),
+     xlim = extendrange(c(puntos[, 1], vectores[, 1]), f = 0.18),
+     ylim = extendrange(c(puntos[, 2], vectores[, 2]), f = 0.18),
+     xlab = eje_pc1, ylab = eje_pc2,
+     main = "Biplot del PCA de indicadores municipales")
+abline(h = 0, v = 0, col = "grey80", lty = 2)
+arrows(0, 0, vectores[, 1], vectores[, 2],
+       length = 0.10, lwd = 2, col = "#D1495B")
+text(vectores[, 1], vectores[, 2], labels = etiquetas_var,
+     pos = ifelse(vectores[, 2] >= 0, 3, 1),
+     col = "#D1495B", cex = 0.85, xpd = NA)
+```
+
+El biplot permite explorar simultáneamente los perfiles de los municipios y las direcciones de los indicadores. Para esta visualización se estandarizan las puntuaciones por componente y se amplían todas las flechas mediante un mismo factor gráfico; esta transformación no modifica el modelo PCA ni las puntuaciones originales que se reportan a continuación. Las observaciones cercanas tienen perfiles similares en el plano representado, sin que ello implique igualdad en todos los indicadores originales.
+
+## Identifique los municipios con puntuaciones extremas
+
+```{r}
+#| label: puntuaciones-municipios
+puntuaciones <- as.data.frame(modelo_pca$x)
+municipios_pca <- bind_cols(datos_municipios %>% select(municipio), puntuaciones)
+head(municipios_pca)
+
+extremos <- bind_rows(
+  municipios_pca %>% slice_max(PC1, n = 3, with_ties = FALSE) %>% mutate(Grupo = "PC1: mayores"),
+  municipios_pca %>% slice_min(PC1, n = 3, with_ties = FALSE) %>% mutate(Grupo = "PC1: menores"),
+  municipios_pca %>% slice_max(PC2, n = 3, with_ties = FALSE) %>% mutate(Grupo = "PC2: mayores"),
+  municipios_pca %>% slice_min(PC2, n = 3, with_ties = FALSE) %>% mutate(Grupo = "PC2: menores")
+)
+knitr::kable(extremos %>% select(Grupo, municipio, PC1, PC2),
+             digits = 3, caption = "Municipios con puntuaciones extremas")
+
+alto1 <- municipios_pca[which.max(municipios_pca$PC1), ]
+bajo1 <- municipios_pca[which.min(municipios_pca$PC1), ]
+alto2 <- municipios_pca[which.max(municipios_pca$PC2), ]
+bajo2 <- municipios_pca[which.min(municipios_pca$PC2), ]
+```
+
+En PC1, **`r alto1$municipio`** presenta la puntuación más alta (`r fmt(alto1$PC1,3)`), mientras que **`r bajo1$municipio`** registra la más baja (`r fmt(bajo1$PC1,3)`). El primero se orienta hacia los indicadores de carga positiva y el segundo hacia los de carga negativa. Para PC2, las puntuaciones extremas corresponden a **`r alto2$municipio`** (`r fmt(alto2$PC2,3)`) y **`r bajo2$municipio`** (`r fmt(bajo2$PC2,3)`). Estos casos permiten identificar perfiles diferenciados que conviene examinar en sus indicadores originales.
+
+```{r}
+#| label: grafico-puntuaciones
+#| fig-width: 9
+#| fig-height: 6
+ggplot(municipios_pca, aes(x = PC1, y = PC2)) +
+  geom_hline(yintercept = 0, color = "grey75") +
+  geom_vline(xintercept = 0, color = "grey75") +
+  geom_point(alpha = 0.7, color = "#2E86AB") +
+  geom_point(data = distinct(extremos, municipio, .keep_all = TRUE),
+             color = "#D1495B", size = 2.5) +
+  geom_text(data = distinct(extremos, municipio, .keep_all = TRUE),
+            aes(label = municipio), size = 3, vjust = -0.7,
+            check_overlap = TRUE) +
+  labs(title = "Puntuaciones de municipios en los dos primeros componentes",
+       subtitle = "Los municipios con puntuaciones extremas se destacan en rojo",
+       x = "Primer componente principal", y = "Segundo componente principal") +
+  theme_minimal()
+```
+
+## Redacte conclusiones para la planeación territorial
+
+El PCA permitió resumir cinco indicadores municipales mediante `r n_retenidos` componentes que conservan el `r fmt(tabla_valores$Varianza_acumulada[n_retenidos])` % de la variabilidad de la base simulada. Esto facilita la comparación de perfiles y evidencia que parte de la información de los indicadores es compartida.
+
+El primer componente permite explorar diferencias generales en las condiciones socioeconómicas y de acceso a oportunidades. El segundo identifica contrastes complementarios que pueden ser relevantes para comprender por qué municipios con condiciones generales similares tienen necesidades distintas. En la administración pública, estas dimensiones pueden servir como punto de partida para examinar brechas de cobertura, empleo e inversión y orientar diagnósticos territoriales más detallados.
+
+Los municipios con puntuaciones extremas requieren revisar individualmente sus indicadores, antes de formular recomendaciones. Un puntaje elevado no representa necesariamente mejores condiciones, pues depende de la orientación de las cargas. La técnica no establece causalidad ni sustituye el análisis de las necesidades de la población.
+
+Finalmente, dado que la base utilizada es simulada, los resultados son exclusivamente pedagógicos. Para aplicar esta metodología en una entidad territorial sería necesario utilizar datos oficiales, verificar su calidad y complementar los resultados con criterios sociales, normativos y presupuestales. El PCA debe ser un apoyo para la toma de decisiones y no el único criterio de asignación de recursos públicos.
